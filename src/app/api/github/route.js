@@ -1,60 +1,21 @@
 import { NextResponse } from "next/server";
+import { fetchGitHubUser } from "@/lib/github";
 
 export async function GET(request) {
   const { searchParams } = new URL(request.url);
-  const rawUsername = searchParams.get("username");
-  const username = rawUsername ? rawUsername.trim() : "";
-
-  if (!username) {
-    return NextResponse.json(
-      { error: "Username is required" },
-      { status: 400 }
-    );
-  }
+  const username = searchParams.get("username");
 
   try {
-    const response = await fetch(
-      `https://api.github.com/users/${encodeURIComponent(username)}`,
-      {
-        headers: {
-          Accept: "application/vnd.github+json",
-          "User-Agent": "devfinder-app",
-        },
-        cache: "no-store",
-      }
-    );
+    const result = await fetchGitHubUser(username, { revalidate: 0 });
 
-    if (response.status === 404) {
+    if (!result.data) {
       return NextResponse.json(
-        { error: "User not found" },
-        { status: 404 }
+        { error: result.error },
+        { status: result.status }
       );
     }
 
-    if (!response.ok) {
-      return NextResponse.json(
-        { error: "Failed to fetch GitHub user" },
-        { status: response.status }
-      );
-    }
-
-    const data = await response.json();
-
-    return NextResponse.json({
-      login: data.login,
-      name: data.name,
-      avatar_url: data.avatar_url,
-      html_url: data.html_url,
-      bio: data.bio,
-      public_repos: data.public_repos,
-      followers: data.followers,
-      following: data.following,
-      location: data.location,
-      blog: data.blog,
-      twitter_username: data.twitter_username,
-      company: data.company,
-      created_at: data.created_at,
-    });
+    return NextResponse.json(result.data);
   } catch (error) {
     console.error("GitHub Route Handler error:", error);
     return NextResponse.json(
